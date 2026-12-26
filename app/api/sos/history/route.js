@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { errorResponse } from "@/lib/errors";
 
 export async function GET() {
   try {
@@ -38,11 +39,6 @@ export async function GET() {
     });
 
   } catch (error) {
-    console.error("History API Error:", error);
-
-    return NextResponse.json(
-      { message: "Unable to retrieve emergency history" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not load the incident history");
   }
 }

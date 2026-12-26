@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import db from "@/lib/db";
+import { errorResponse } from "@/lib/errors";
 
 export async function POST(request) {
   try {
@@ -58,11 +59,6 @@ export async function POST(request) {
     );
 
   } catch (error) {
-    console.error("Registration error:", error);
-
-    return NextResponse.json(
-      { message: "Registration failed. Please try again." },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not create the account");
   }
 }

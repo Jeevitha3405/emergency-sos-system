@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { answerChat } from "@/lib/chat";
 import { getResponderInstruction } from "@/lib/chat-instructions";
 import { getIncident, toPublicIncident } from "@/lib/incident";
+import { errorResponse } from "@/lib/errors";
 
 // Public: whoever holds the emailed link can open it, like /track.
 async function withIncident(params, action) {
@@ -19,12 +20,7 @@ async function withIncident(params, action) {
     return await action(incident, token);
 
   } catch (error) {
-    console.error("SOS Respond Error:", error);
-
-    return NextResponse.json(
-      { message: "Unable to load this emergency" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not load this emergency", { isPublic: true });
   }
 }
 

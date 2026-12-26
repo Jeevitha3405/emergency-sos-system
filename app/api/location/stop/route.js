@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { errorResponse } from "@/lib/errors";
 
 export async function POST(request) {
   try {
@@ -48,11 +49,6 @@ export async function POST(request) {
     });
 
   } catch (error) {
-    console.error("Location Stop Error:", error);
-
-    return NextResponse.json(
-      { message: "Unable to stop sharing" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not stop location sharing");
   }
 }

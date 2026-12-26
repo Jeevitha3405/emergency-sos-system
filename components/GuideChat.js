@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import VoiceCallPanel from "@/components/VoiceCallPanel";
 import useVoiceCall from "@/components/useVoiceCall";
+import { requestJson } from "@/lib/request";
 
 const MAX_LENGTH = 500;
 
@@ -52,19 +53,10 @@ export default function GuideChat({ endpoint, greeting }) {
     setFailed(null);
 
     try {
-      const response = await fetch(endpoint, {
+      const data = await requestJson(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, state: chatState, callNotes }),
+        body: { message, state: chatState, callNotes },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        // An expired chat can continue as a new one.
-        if (data.expired) setChatState(null);
-        throw new Error(data.message);
-      }
 
       setMessages((previous) => [
         ...previous,
@@ -74,10 +66,9 @@ export default function GuideChat({ endpoint, greeting }) {
       setCallNotes("");
 
     } catch (error) {
-      setFailed({
-        message,
-        error: error.message || "The guide is unavailable right now.",
-      });
+      // An expired chat can continue as a new one.
+      if (error.data?.expired) setChatState(null);
+      setFailed({ message, error: error.message });
     }
 
     setLoading(false);

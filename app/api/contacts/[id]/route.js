@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { errorResponse } from "@/lib/errors";
 
 export async function DELETE(request, { params }) {
   try {
@@ -41,11 +42,6 @@ export async function DELETE(request, { params }) {
     });
 
   } catch (error) {
-    console.error(error);
-
-    return NextResponse.json(
-      { message: "Delete failed" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not delete the contact");
   }
 }

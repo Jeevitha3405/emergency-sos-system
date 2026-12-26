@@ -7,6 +7,7 @@ import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { getAppUrl } from "@/lib/app-url";
 import { getEmergencyType } from "@/lib/emergency-types";
+import { describeEmailError, errorResponse } from "@/lib/errors";
 
 export const runtime = "nodejs";
 
@@ -47,7 +48,7 @@ export async function POST(request) {
 
     if (!appUrl) {
       return NextResponse.json(
-        { success: false, message: "Application URL is missing" },
+        { success: false, message: "Could not send the SOS. NEXT_PUBLIC_APP_URL is missing in .env.local. (Error code: NOT_CONFIGURED)" },
         { status: 500 }
       );
     }
@@ -113,7 +114,7 @@ export async function POST(request) {
         try {
           if (!contact.email) {
             throw new Error(
-              "Emergency contact email is missing"
+              "No email address is saved for this contact."
             );
           }
           const result = await sendEmergencyEmail({
@@ -148,7 +149,7 @@ export async function POST(request) {
             provider: "Gmail SMTP",
             messageId: null,
             deliveryStatus: "FAILED",
-            error: error.message
+            error: describeEmailError(error)
           };
         }
       })
@@ -196,18 +197,6 @@ export async function POST(request) {
     );
 
   } catch (error) {
-    console.error("Emergency SOS API Error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "SOS processing failed",
-        error:
-          process.env.NODE_ENV === "development"
-            ? error.message
-            : "Internal server error"
-      },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not send the SOS");
   }
 }

@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import db from "@/lib/db";
 import { createToken } from "@/lib/auth";
+import { errorResponse } from "@/lib/errors";
 
 export async function POST(request) {
   try {
@@ -68,11 +69,6 @@ export async function POST(request) {
     return response;
 
   } catch (error) {
-    console.error("Login error:", error);
-
-    return NextResponse.json(
-      { message: "Login failed. Please try again." },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not log in");
   }
 }

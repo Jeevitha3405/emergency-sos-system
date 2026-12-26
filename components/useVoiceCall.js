@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { requestJson } from "@/lib/request";
 
 const LIVE_URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage" +
@@ -166,18 +167,15 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
       }
       call.stream = stream;
 
-      const [response] = await Promise.all([
-        fetch(`${endpoint}/voice`, {
+      const [data] = await Promise.all([
+        requestJson(`${endpoint}/voice`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ state: chatState }),
+          body: { state: chatState },
         }),
         call.context.audioWorklet.addModule("/mic-worklet.js"),
       ]);
-      const data = await response.json();
 
       if (call.closed) return;
-      if (!response.ok) throw new Error(data.message);
 
       const socket = new WebSocket(LIVE_URL + encodeURIComponent(data.token));
       call.socket = socket;
@@ -202,8 +200,12 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
           })
           .catch((problem) => console.error("Voice message:", problem));
       };
-      socket.onclose = () => {
-        finish(call, "The call ended. You can call again or type.");
+      socket.onclose = ({ code, reason }) => {
+        finish(
+          call,
+          `The call ended${reason ? `: ${reason}` : ""}. ` +
+            `You can call again or type. (Error code: ${code})`
+        );
       };
 
       const microphone = new AudioWorkletNode(call.context, "mic-processor", {

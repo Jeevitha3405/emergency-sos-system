@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
+import { requestJson } from "@/lib/request";
 import HelplineCard from "@/components/HelplineCard";
 
 export default function TrackLocationPage() {
@@ -20,28 +21,26 @@ export default function TrackLocationPage() {
 
     async function loadLocation() {
       try {
-        const response = await fetch(
+        const data = await requestJson(
           `/api/location/share/${encodeURIComponent(token)}`,
           { cache: "no-store" }
         );
 
-        const data = await response.json();
-
         if (cancelled) return;
-
-        if (!response.ok) {
-          setLocation(null);
-          setMessage(data.message || "Location unavailable");
-          return;
-        }
 
         setLocation(data.location);
         setMessage("Live location received");
 
-      } catch {
-        if (!cancelled) {
-          setMessage("Unable to connect to location server");
+      } catch (error) {
+        if (cancelled) return;
+
+        // The link itself is finished; anything else may recover.
+        if (error.status === 404 || error.status === 400) {
+          setLocation(null);
+          setMessage(error.message);
+          return;
         }
+        setMessage(`${error.message}\nTrying again...`);
       }
 
       if (!cancelled) {

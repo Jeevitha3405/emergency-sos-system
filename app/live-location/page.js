@@ -3,6 +3,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { requestJson } from "@/lib/request";
 import HelplineCard from "@/components/HelplineCard";
 
 export default function LiveLocationPage() {
@@ -65,23 +66,10 @@ export default function LiveLocationPage() {
   }
 
   async function updateLocation(session, coords) {
-    const response = await fetch("/api/location/update", {
+    await requestJson("/api/location/update", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        sessionId: session,
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-      }),
+      body: { sessionId: session, ...coords },
     });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || "Location update failed");
-    }
 
     setLocation(coords);
     setStatus("Live location sharing is ACTIVE");
@@ -98,19 +86,10 @@ export default function LiveLocationPage() {
 
       setLocation(coords);
 
-      const response = await fetch("/api/location/start", {
+      const data = await requestJson("/api/location/start", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(coords),
+        body: coords,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to start sharing");
-      }
 
       sessionRef.current = data.sessionId;
       setSessionId(data.sessionId);
@@ -169,21 +148,10 @@ export default function LiveLocationPage() {
         watchId.current = null;
       }
 
-      const response = await fetch("/api/location/stop", {
+      await requestJson("/api/location/stop", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          sessionId: session,
-        }),
+        body: { sessionId: session },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to stop sharing");
-      }
 
       sessionRef.current = null;
       setSessionId(null);

@@ -8,6 +8,7 @@ import HelplineCard from "@/components/HelplineCard";
 import SosTypeDialog from "@/components/SosTypeDialog";
 import useSosSharing from "@/components/useSosSharing";
 import { getEmergencyType } from "@/lib/emergency-types";
+import { requestJson } from "@/lib/request";
 import { useRouter } from "next/navigation";
 
 export default function Dashboard() {
@@ -19,6 +20,7 @@ export default function Dashboard() {
 
   const [location, setLocation] = useState(null);
   const [status, setStatus] = useState("Loading dashboard...");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [sosLoading, setSosLoading] = useState(false);
   const [contactLoading, setContactLoading] = useState(false);
@@ -35,28 +37,32 @@ export default function Dashboard() {
 
   // LOAD DASHBOARD
   async function loadDashboard() {
+    setError("");
+    setLoading(true);
+
     try {
-      const response = await fetch("/api/profile");
-
-      if (response.status === 401) {
-        router.replace("/login");
-        return;
-      }
-
-      if (!response.ok) {
-        throw new Error("Unable to load profile");
-      }
-
-      const data = await response.json();
+      const data = await requestJson("/api/profile");
       setUser(data.user);
 
-      await Promise.all([
+      // Load both, so that a problem with one does not hide the other.
+      const results = await Promise.allSettled([
         loadContacts(),
         loadAlerts(),
       ]);
 
+      setError(
+        results
+          .filter((result) => result.status === "rejected")
+          .map((result) => result.reason.message)
+          .join("\n\n")
+      );
+
     } catch (error) {
-      setStatus(error.message);
+      if (error.status === 401) {
+        router.replace("/login");
+        return;
+      }
+      setError(error.message);
     } finally {
       setLoading(false);
     }
@@ -64,24 +70,14 @@ export default function Dashboard() {
 
   // LOAD EMERGENCY CONTACTS
   async function loadContacts() {
-    const response = await fetch("/api/contacts");
-
-    if (!response.ok) {
-      throw new Error("Unable to load contacts");
-    }
-
-    const data = await response.json();
+    const data = await requestJson("/api/contacts");
     setContacts(data.contacts || []);
   }
 
   // LOAD SOS HISTORY
   async function loadAlerts() {
-    const response = await fetch("/api/sos/history");
-
-    if (response.ok) {
-      const data = await response.json();
-      setAlerts(data.alerts || []);
-    }
+    const data = await requestJson("/api/sos/history");
+    setAlerts(data.alerts || []);
   }
 
 // AUTOMATIC DASHBOARD AND GPS LOADING
@@ -226,23 +222,13 @@ async function detectLocation() {
     e.preventDefault();
 
     setContactLoading(true);
+    setError("");
 
     try {
-      const response = await fetch("/api/contacts", {
+      await requestJson("/api/contacts", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(contactForm),
+        body: contactForm,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Unable to add emergency contact"
-        );
-      }
 
       setContactForm({
         contact_name: "",
@@ -256,7 +242,7 @@ async function detectLocation() {
       setStatus("Emergency contact added successfully!");
 
     } catch (error) {
-      setStatus(error.message);
+      setError(error.message);
     } finally {
       setContactLoading(false);
     }
@@ -269,24 +255,22 @@ async function detectLocation() {
     }
 
     try {
-      const response = await fetch(`/api/contacts/${id}`, {
-        method: "DELETE",
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Unable to delete contact"
-        );
-      }
+      setError("");
+      await requestJson(`/api/contacts/${id}`, { method: "DELETE" });
 
       await loadContacts();
       setStatus("Contact deleted successfully!");
 
     } catch (error) {
-      setStatus(error.message);
+      setError(error.message);
     }
+  }
+
+  function listFailures(data) {
+    return data.emailResults
+      .filter((result) => !result.success)
+      .map((result) => `${result.contactName}: ${result.error}`)
+      .join("\n");
   }
 
   // ACTIVATE SOS
@@ -303,43 +287,44 @@ async function detectLocation() {
   async function sendSOS(emergencyType) {
     setChoosingType(false);
     setSosLoading(true);
+    setError("");
     setStatus("Sending emergency alert...");
 
     try {
-      const response = await fetch("/api/sos/alert", {
+      const data = await requestJson("/api/sos/alert", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        body: {
           latitude: location.latitude,
           longitude: location.longitude,
           emergencyType,
-        }),
+        },
       });
 
-      const data = await response.json();
-
-      if (data.sessionId) {
-        startSharing(data.sessionId);
-      }
-
-      if (!response.ok) {
-        throw new Error(
-          data.message || "Unable to send SOS alert"
-        );
-      }
-
+      startSharing(data.sessionId);
       setStatus(
         `SOS #${data.incidentId} recorded. ` +
-        `${data.emailsSent ?? 0} email(s) sent. ` +
-        `${data.emailsFailed ?? 0} failed.`
+        `${data.emailsSent} of ${data.totalContacts} contacts emailed.`
       );
 
-      await loadAlerts();
+      if (data.emailsFailed > 0) {
+        setError(`Some contacts were not alerted:\n${listFailures(data)}`);
+      }
+
+      // Kept apart: a history problem must not look like a failed SOS.
+      loadAlerts().catch((problem) =>
+        setError((current) =>
+          [current, problem.message].filter(Boolean).join("\n\n")
+        )
+      );
 
     } catch (error) {
-      setStatus(error.message);
+      setStatus("SOS was not delivered. Call 112 if you are in danger.");
+
+      setError(
+        [error.message, error.data?.emailResults && listFailures(error.data)]
+          .filter(Boolean)
+          .join("\n")
+      );
     } finally {
       setSosLoading(false);
     }
@@ -383,7 +368,10 @@ async function detectLocation() {
   if (!user) {
     return (
       <main className="sos-dashboard">
-        Unable to load user.
+        <h1 className="load-error-title">Dashboard could not load</h1>
+        <p className="error-text" role="alert">{error}</p>
+        <button className="btn" onClick={loadDashboard}>Try again</button>
+        <HelplineCard />
       </main>
     );
   }
@@ -414,6 +402,15 @@ async function detectLocation() {
       </section>
 
       <p className="status-banner" role="status">{status}</p>
+
+      {error && (
+        <div className="error-banner" role="alert">
+          <p>{error}</p>
+          <button className="btn btn-secondary" onClick={() => setError("")}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {sharing && (
         <div className="sharing-banner">

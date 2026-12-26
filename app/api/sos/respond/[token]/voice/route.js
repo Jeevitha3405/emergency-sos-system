@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { readChatHistory } from "@/lib/chat";
+import { describeGeminiError, errorResponse } from "@/lib/errors";
 import { getVoiceInstruction } from "@/lib/chat-instructions";
 import { createVoiceToken } from "@/lib/gemini-voice";
 import { getIncident } from "@/lib/incident";
@@ -13,10 +14,16 @@ const isRateLimited = createRateLimiter({
 
 // Gives the browser a one-use pass for a voice call with the guide.
 export async function POST(request, { params }) {
-  try {
-    const { token } = await params;
-    const incident = await getIncident(token);
+  const { token } = await params;
+  let incident;
 
+  try {
+    incident = await getIncident(token);
+  } catch (error) {
+    return errorResponse(error, "Could not start voice", { isPublic: true });
+  }
+
+  try {
     if (!incident) {
       return NextResponse.json(
         { message: "This emergency link is invalid or has expired" },
@@ -42,7 +49,7 @@ export async function POST(request, { params }) {
     console.error("Voice error:", error.message);
 
     return NextResponse.json(
-      { message: "Voice is unavailable right now. You can still type." },
+      { message: `${describeGeminiError(error)} You can still type.` },
       { status: 502 }
     );
   }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { requestJson } from "@/lib/request";
 
 // A chat where the reader can only press buttons. To start over, give this
 // component a new `key`.
@@ -30,17 +31,10 @@ export default function ChatConversation({
     logRef.current?.focus({ preventScroll: true });
 
     try {
-      const response = await fetch(endpoint, {
+      const data = await requestJson(endpoint, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ choice, state: chatState }),
+        body: { choice, state: chatState },
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message);
-      }
 
       setMessages((previous) => [
         ...previous,
@@ -52,7 +46,7 @@ export default function ChatConversation({
     } catch (error) {
       setFailed({
         choice,
-        message: error.message || "The assistant is unavailable right now.",
+        message: error.message,
       });
     }
 

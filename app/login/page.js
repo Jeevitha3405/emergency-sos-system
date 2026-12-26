@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { requestJson } from "@/lib/request";
 
 export default function Login() {
   const router = useRouter();
@@ -19,24 +20,13 @@ export default function Login() {
     setMessage("");
 
     try {
-      const response = await fetch("/api/auth/login", {
+      await requestJson("/api/auth/login", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ email, password }),
+        body: { email, password },
       });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        router.push("/dashboard");
-      } else {
-        setMessage(data.message);
-      }
-
-    } catch {
-      setMessage("Unable to connect to server");
+      router.push("/dashboard");
+    } catch (error) {
+      setMessage(error.message);
     }
 
     setLoading(false);
@@ -72,7 +62,7 @@ export default function Login() {
           {loading ? "Logging in..." : "Login"}
         </button>
 
-        {message && <p className="form-message" role="alert">{message}</p>}
+        {message && <p className="error-text" role="alert">{message}</p>}
 
         <p>
           Don&apos;t have an account?{" "}

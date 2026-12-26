@@ -1,6 +1,7 @@
 
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
+import { errorResponse } from "@/lib/errors";
 
 export async function GET(request, { params }) {
   try {
@@ -54,11 +55,6 @@ export async function GET(request, { params }) {
     });
 
   } catch (error) {
-    console.error("Public Location Error:", error);
-
-    return NextResponse.json(
-      { message: "Unable to retrieve location" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not load the location", { isPublic: true });
   }
 }

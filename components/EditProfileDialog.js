@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { requestJson } from "@/lib/request";
 
 // Render this only while editing: it opens as soon as it appears.
 export default function EditProfileDialog({ user, onSaved, onClose }) {
@@ -31,17 +32,10 @@ export default function EditProfileDialog({ user, onSaved, onClose }) {
     setError("");
 
     try {
-      const response = await fetch("/api/profile", {
+      const data = await requestJson("/api/profile", {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: form,
       });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Unable to update profile");
-      }
 
       onSaved(data.user);
     } catch (error) {

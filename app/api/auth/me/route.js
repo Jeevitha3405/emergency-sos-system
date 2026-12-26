@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import db from "@/lib/db";
+import { errorResponse } from "@/lib/errors";
 
 export async function GET() {
   try {
@@ -32,11 +33,6 @@ export async function GET() {
     });
 
   } catch (error) {
-    console.error("Authentication check error:", error);
-
-    return NextResponse.json(
-      { message: "Authentication check failed" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not check your login");
   }
 }

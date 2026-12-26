@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import GuideChat from "@/components/GuideChat";
 import HelplineCard from "@/components/HelplineCard";
+import { requestJson } from "@/lib/request";
 import { getEmergencyType } from "@/lib/emergency-types";
 
 // Shows the reader's local time. The server renders its own time zone first, so
@@ -29,20 +30,14 @@ export default function RespondView({ token, initialIncident }) {
       let retry = true;
 
       try {
-        const response = await fetch(endpoint, { cache: "no-store" });
-        const data = await response.json();
+        const data = await requestJson(endpoint, { cache: "no-store" });
         if (cancelled) return;
-
-        if (response.ok) {
-          setIncident(data.incident);
-          setError("");
-        } else {
-          setError(data.message);
-          retry = response.status !== 404;
-        }
-      } catch {
+        setIncident(data.incident);
+        setError("");
+      } catch (error) {
         if (cancelled) return;
-        setError("Connection lost. Trying again...");
+        retry = error.status !== 404;
+        setError(error.message + (retry ? "\nTrying again..." : ""));
       }
 
       if (retry) timer = setTimeout(loadIncident, 5000);

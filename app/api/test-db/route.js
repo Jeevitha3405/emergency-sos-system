@@ -1,5 +1,6 @@
 
 import db from "@/lib/db";
+import { errorResponse } from "@/lib/errors";
 
 export async function GET() {
   try {
@@ -14,11 +15,6 @@ export async function GET() {
     });
 
   } catch (error) {
-    console.error(error);
-
-    return Response.json({
-      success: false,
-      message: "Database connection failed",
-    }, { status: 500 });
+    return errorResponse(error, "Database test failed", { isPublic: true });
   }
 }

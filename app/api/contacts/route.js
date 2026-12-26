@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { errorResponse } from "@/lib/errors";
 
 export async function GET() {
   try {
@@ -25,12 +26,7 @@ export async function GET() {
     return NextResponse.json({ contacts });
 
   } catch (error) {
-    console.error(error);
-
-    return NextResponse.json(
-      { message: "Could not load contacts" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not load contacts");
   }
 }
 
@@ -54,6 +50,13 @@ export async function POST(request) {
     ) {
       return NextResponse.json(
         { message: "Name and phone are required" },
+        { status: 400 }
+      );
+    }
+
+    if (typeof email !== "string" || !email.includes("@")) {
+      return NextResponse.json(
+        { message: "An email address is required, because SOS alerts are sent by email" },
         { status: 400 }
       );
     }
@@ -87,11 +90,6 @@ export async function POST(request) {
     );
 
   } catch (error) {
-    console.error(error);
-
-    return NextResponse.json(
-      { message: "Unable to add contact" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not add the contact");
   }
 }

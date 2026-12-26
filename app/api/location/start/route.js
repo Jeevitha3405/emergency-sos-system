@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { errorResponse } from "@/lib/errors";
 
 export async function POST(request) {
   try {
@@ -57,11 +58,6 @@ export async function POST(request) {
     );
 
   } catch (error) {
-    console.error("Location Start Error:", error);
-
-    return NextResponse.json(
-      { message: "Unable to start location sharing" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not start location sharing");
   }
 }

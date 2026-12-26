@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { errorResponse } from "@/lib/errors";
 
 export async function GET() {
   try {
@@ -33,12 +34,7 @@ export async function GET() {
     });
 
   } catch (error) {
-    console.error(error);
-
-    return NextResponse.json(
-      { message: "Unable to load profile" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not load the profile");
   }
 }
 
@@ -118,11 +114,6 @@ export async function PATCH(request) {
       );
     }
 
-    console.error(error);
-
-    return NextResponse.json(
-      { message: "Unable to update profile" },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not update the profile");
   }
 }

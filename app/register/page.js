@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { requestJson } from "@/lib/request";
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -15,6 +16,7 @@ export default function RegisterPage() {
   });
 
   const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   function handleChange(e) {
@@ -28,29 +30,20 @@ export default function RegisterPage() {
     e.preventDefault();
     setLoading(true);
     setMessage("");
+    setError("");
 
     try {
-      const response = await fetch("/api/auth/register", {
+      await requestJson("/api/auth/register", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(form),
+        body: form,
       });
+      setMessage("Registration successful!");
 
-      const data = await response.json();
-
-      if (response.ok) {
-        setMessage("Registration successful!");
-
-        setTimeout(() => {
-          router.push("/login");
-        }, 1000);
-      } else {
-        setMessage(data.message || "Registration failed");
-      }
+      setTimeout(() => {
+        router.push("/login");
+      }, 1000);
     } catch (error) {
-      setMessage("Server connection failed");
+      setError(error.message);
     } finally {
       setLoading(false);
     }
@@ -114,6 +107,7 @@ export default function RegisterPage() {
         </button>
 
         {message && <p className="form-message" role="status">{message}</p>}
+        {error && <p className="error-text" role="alert">{error}</p>}
 
         <p>
           Already have an account?{" "}

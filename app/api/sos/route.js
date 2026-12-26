@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { errorResponse } from "@/lib/errors";
 
 export async function POST(request) {
   try {
@@ -75,14 +76,6 @@ export async function POST(request) {
     );
 
   } catch (error) {
-    console.error("SOS Backend Error:", error);
-
-    return NextResponse.json(
-      {
-        success: false,
-        message: "Failed to record emergency incident"
-      },
-      { status: 500 }
-    );
+    return errorResponse(error, "Could not record the SOS");
   }
 }
