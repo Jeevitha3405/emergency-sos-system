@@ -44,11 +44,11 @@ export async function POST(request) {
     }
 
     // 3. Check application URL
-    const appUrl = await getAppUrl();
+    const appUrl = await getAppUrl(request);
 
     if (!appUrl) {
       return NextResponse.json(
-        { success: false, message: "Could not send the SOS. NEXT_PUBLIC_APP_URL is missing in .env.local. (Error code: NOT_CONFIGURED)" },
+        { success: false, message: "Could not send the SOS. Set NEXT_PUBLIC_APP_URL to the address of this site. (Error code: NOT_CONFIGURED)" },
         { status: 500 }
       );
     }
