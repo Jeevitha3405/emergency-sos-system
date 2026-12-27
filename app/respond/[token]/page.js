@@ -7,6 +7,11 @@ export const metadata = {
   referrer: "no-referrer",
 };
 
+// The chat shrinks to fit above the phone keyboard instead of being covered.
+export const viewport = {
+  interactiveWidget: "resizes-content",
+};
+
 // The details are loaded on the server so that a contact sees them at once,
 // even on a slow phone. The browser then keeps the location up to date.
 export default async function RespondPage({ params }) {

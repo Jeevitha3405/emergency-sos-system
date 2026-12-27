@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import ChatLog from "@/components/ChatLog";
 import VoiceCallPanel from "@/components/VoiceCallPanel";
 import useVoiceCall from "@/components/useVoiceCall";
 import { requestJson } from "@/lib/request";
@@ -30,6 +31,7 @@ export default function GuideChat({ endpoint, greeting }) {
   const call = useVoiceCall({
     endpoint,
     chatState,
+    callNotes,
     onEnd: (lines) => {
       setMessages((previous) => [...previous, ...lines]);
       setCallNotes((notes) =>
@@ -40,13 +42,6 @@ export default function GuideChat({ endpoint, greeting }) {
     },
   });
   const inCall = call.status !== "idle";
-
-  const logRef = useRef(null);
-
-  useEffect(() => {
-    const log = logRef.current;
-    if (log) log.scrollTop = log.scrollHeight;
-  }, [messages, loading, failed, inCall]);
 
   async function send(message) {
     setLoading(true);
@@ -89,23 +84,14 @@ export default function GuideChat({ endpoint, greeting }) {
 
   return (
     <>
-      <div className="chat-log" ref={logRef} role="log" tabIndex={0}
-        aria-label="Conversation">
-        {messages.map((message, index) => (
-          <p key={index} className={`chat-message chat-${message.from}`}>
-            {message.text}
-          </p>
-        ))}
-
-        {loading && <p className="chat-message chat-bot">Thinking...</p>}
-
+      <ChatLog messages={messages} loading={loading} label="Conversation">
         {failed && (
           <div className="chat-message chat-error">
             <p>{failed.error} If it is urgent, call 112.</p>
             <button onClick={() => send(failed.message)}>Try again</button>
           </div>
         )}
-      </div>
+      </ChatLog>
 
       {canUseMicrophone && (
       <div className="voice-start">
@@ -152,6 +138,8 @@ export default function GuideChat({ endpoint, greeting }) {
           type="submit"
           className="btn"
           disabled={loading || !draft.trim()}
+          // Keeps the phone keyboard open after a message is sent.
+          onMouseDown={(e) => e.preventDefault()}
         >
           Send
         </button>

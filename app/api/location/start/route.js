@@ -4,6 +4,7 @@ import { randomBytes } from "crypto";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
 import { errorResponse } from "@/lib/errors";
+import { getShareUrl } from "@/lib/share-url";
 
 export async function POST(request) {
   try {
@@ -51,7 +52,7 @@ export async function POST(request) {
         success: true,
         message: "Location sharing started",
         sessionId: result.insertId,
-        shareUrl: `/track/${token}`,
+        shareUrl: `${await getShareUrl(request)}/track/${token}`,
         expiresIn: "1 hour"
       },
       { status: 201 }

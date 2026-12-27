@@ -3,13 +3,24 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import EditContactDialog from "@/components/EditContactDialog";
 import EditProfileDialog from "@/components/EditProfileDialog";
 import HelplineCard from "@/components/HelplineCard";
+import LoadingScreen from "@/components/LoadingScreen";
+import SecureNotice from "@/components/SecureNotice";
+import ShareLink from "@/components/ShareLink";
 import SosTypeDialog from "@/components/SosTypeDialog";
+import TabBar from "@/components/TabBar";
 import useSosSharing from "@/components/useSosSharing";
+import { DETAIL_LABELS } from "@/lib/emergency-details";
 import { getEmergencyType } from "@/lib/emergency-types";
 import { requestJson } from "@/lib/request";
 import { useRouter } from "next/navigation";
+
+// Phones show one section at a time, so messages at the top can be out of view.
+function scrollToTopOnPhone() {
+  if (window.matchMedia("(max-width: 600px)").matches) window.scrollTo(0, 0);
+}
 
 export default function Dashboard() {
   const router = useRouter();
@@ -25,8 +36,12 @@ export default function Dashboard() {
   const [sosLoading, setSosLoading] = useState(false);
   const [contactLoading, setContactLoading] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [editingContact, setEditingContact] = useState(null);
   const [choosingType, setChoosingType] = useState(false);
-  const { sharing, startSharing, stopSharing } = useSosSharing();
+  const [tab, setTab] = useState("sos");
+  const [locating, setLocating] = useState(false);
+  const [makingLink, setMakingLink] = useState(false);
+  const { sharing, shareUrl, startSharing, stopSharing } = useSosSharing();
 
   const [contactForm, setContactForm] = useState({
     contact_name: "",
@@ -101,7 +116,7 @@ async function detectLocation() {
   }
 
   if (!window.isSecureContext) {
-    setStatus("HTTPS is required for GPS.");
+    setStatus("Press Turn on GPS to find your location.");
     return;
   }
 
@@ -122,7 +137,8 @@ async function detectLocation() {
     console.log("Permission status unavailable:", error);
   }
 
-  setStatus("Requesting your GPS location...");
+  setStatus("Finding your GPS location...");
+  setLocating(true);
 
   let bestAccuracy = Infinity;
   let watchId = null;
@@ -132,6 +148,7 @@ async function detectLocation() {
     if (finished) return;
 
     finished = true;
+    setLocating(false);
 
     if (watchId !== null) {
       navigator.geolocation.clearWatch(watchId);
@@ -245,6 +262,21 @@ async function detectLocation() {
       setError(error.message);
     } finally {
       setContactLoading(false);
+      scrollToTopOnPhone();
+    }
+  }
+
+  // REFRESH THE LIST AFTER A CONTACT IS EDITED
+  async function handleContactSaved() {
+    setEditingContact(null);
+    setError("");
+    setStatus("Contact updated successfully!");
+    scrollToTopOnPhone();
+
+    try {
+      await loadContacts();
+    } catch (error) {
+      setError(error.message);
     }
   }
 
@@ -263,6 +295,8 @@ async function detectLocation() {
 
     } catch (error) {
       setError(error.message);
+    } finally {
+      scrollToTopOnPhone();
     }
   }
 
@@ -286,6 +320,7 @@ async function detectLocation() {
   // SEND SOS ONCE THE EMERGENCY TYPE IS CHOSEN
   async function sendSOS(emergencyType) {
     setChoosingType(false);
+    scrollToTopOnPhone();
     setSosLoading(true);
     setError("");
     setStatus("Sending emergency alert...");
@@ -330,9 +365,42 @@ async function detectLocation() {
     }
   }
 
-  // STOP SHARING LOCATION AFTER AN SOS
+  // MAKE A LIVE LOCATION LINK WITHOUT AN SOS
+  async function shareLocation() {
+    if (!location) {
+      setStatus("Your location is not found yet. Press Refresh Location.");
+      scrollToTopOnPhone();
+      return;
+    }
+
+    setMakingLink(true);
+    setError("");
+
+    try {
+      const data = await requestJson("/api/location/start", {
+        method: "POST",
+        body: {
+          latitude: location.latitude,
+          longitude: location.longitude,
+        },
+      });
+
+      startSharing(
+        data.sessionId,
+        new URL(data.shareUrl, window.location.origin).href
+      );
+      setStatus("Your live location link is ready.");
+    } catch (error) {
+      setError(error.message);
+      scrollToTopOnPhone();
+    } finally {
+      setMakingLink(false);
+    }
+  }
+
+  // STOP SHARING LOCATION
   async function handleStopSharing() {
-    if (!window.confirm("Stop sharing your location with your contacts?")) {
+    if (!window.confirm("Stop sharing your live location?")) {
       return;
     }
 
@@ -343,6 +411,12 @@ async function detectLocation() {
         ? "Location sharing stopped."
         : "Could not stop sharing. Please try again."
     );
+  }
+
+  // CHANGE SECTION ON A PHONE
+  function selectTab(id) {
+    setTab(id);
+    scrollToTopOnPhone();
   }
 
   // LOGOUT
@@ -358,11 +432,7 @@ async function detectLocation() {
   }
 
   if (loading) {
-    return (
-      <main className="sos-dashboard">
-        Loading dashboard...
-      </main>
-    );
+    return <LoadingScreen text="Loading your dashboard..." />;
   }
 
   if (!user) {
@@ -375,6 +445,10 @@ async function detectLocation() {
       </main>
     );
   }
+
+  const savedDetails = Object.entries(DETAIL_LABELS).filter(
+    ([field]) => user.details?.[field]
+  );
 
   return (
     <main className="sos-dashboard">
@@ -401,7 +475,15 @@ async function detectLocation() {
         <p>Your personal safety dashboard</p>
       </section>
 
-      <p className="status-banner" role="status">{status}</p>
+      <SecureNotice />
+
+      <p
+        className="status-banner"
+        role="status"
+        aria-busy={locating || sosLoading}
+      >
+        {status}
+      </p>
 
       {error && (
         <div className="error-banner" role="alert">
@@ -415,7 +497,7 @@ async function detectLocation() {
       {sharing && (
         <div className="sharing-banner">
           <p>
-            <b>Your live location is being shared with your contacts.</b>{" "}
+            <b>Your live location is being shared.</b>{" "}
             Keep this page open so it stays up to date.
           </p>
 
@@ -435,7 +517,10 @@ async function detectLocation() {
       <section className="dashboard-grid">
 
         {/* SOS BUTTON */}
-        <div className="sos-card sos-main-card">
+        <div
+          className="sos-card sos-main-card tab-panel"
+          data-active={tab === "sos"}
+        >
           <h2>Emergency alert</h2>
 
           <p>
@@ -447,6 +532,7 @@ async function detectLocation() {
             className="sos-button"
             onClick={activateSOS}
             disabled={sosLoading}
+            aria-busy={sosLoading}
           >
             {sosLoading ? "SENDING..." : "SOS"}
           </button>
@@ -457,7 +543,7 @@ async function detectLocation() {
         </div>
 
         {/* USER PROFILE */}
-        <div className="sos-card">
+        <div className="sos-card tab-panel" data-active={tab === "profile"}>
           <div className="profile-heading">
             <h2>Your profile</h2>
 
@@ -505,10 +591,38 @@ async function detectLocation() {
               Verified login
             </span>
           </p>
+
+          {savedDetails.length > 0 ? (
+            <dl className="detail-list">
+              {savedDetails.map(([field, label]) => (
+                <div key={field}>
+                  <dt>{label}</dt>
+                  <dd>{user.details[field]}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : (
+            <div className="details-prompt">
+              <p>
+                Add your blood group, allergies and other details that help in
+                an emergency.
+              </p>
+              <button
+                className="btn btn-secondary"
+                onClick={() => setEditingProfile(true)}
+              >
+                Add emergency details
+              </button>
+            </div>
+          )}
+
+          <button className="logout-btn profile-logout" onClick={logout}>
+            Log out
+          </button>
         </div>
 
         {/* GPS LOCATION */}
-        <div className="sos-card">
+        <div className="sos-card tab-panel" data-active={tab === "sos"}>
           <h2>GPS location</h2>
 
           <p>{location ? "Location detected." : "No location yet."}</p>
@@ -546,10 +660,26 @@ async function detectLocation() {
           >
             Refresh Location
           </button>
+
+          {shareUrl ? (
+            <ShareLink url={shareUrl} />
+          ) : (
+            <button
+              className="btn share-location-btn"
+              onClick={shareLocation}
+              disabled={makingLink}
+              aria-busy={makingLink}
+            >
+              {makingLink ? "Making your link..." : "Share my live location"}
+            </button>
+          )}
         </div>
 
         {/* EMERGENCY CONTACTS */}
-        <div className="sos-card">
+        <div
+          className="sos-card contacts-card tab-panel"
+          data-active={tab === "contacts"}
+        >
           <h2>Emergency contacts</h2>
 
           <form onSubmit={addContact}>
@@ -594,11 +724,20 @@ async function detectLocation() {
               className="add-contact-btn"
               type="submit"
               disabled={contactLoading}
+              aria-busy={contactLoading}
             >
               {contactLoading ? "Adding..." : "+ Add Contact"}
             </button>
 
           </form>
+
+          {editingContact && (
+            <EditContactDialog
+              contact={editingContact}
+              onClose={() => setEditingContact(null)}
+              onSaved={handleContactSaved}
+            />
+          )}
 
           {/* DISPLAY CONTACTS */}
           <div className="contact-list">
@@ -624,12 +763,23 @@ async function detectLocation() {
                   </small>
                 </div>
 
-                <button
-                  className="delete-btn"
-                  onClick={() => deleteContact(contact.id)}
-                >
-                  Delete
-                </button>
+                <div className="contact-actions">
+                  <button
+                    className="edit-contact-btn"
+                    onClick={() => setEditingContact(contact)}
+                    aria-label={`Edit ${contact.contact_name}`}
+                  >
+                    Edit
+                  </button>
+
+                  <button
+                    className="delete-btn"
+                    onClick={() => deleteContact(contact.id)}
+                    aria-label={`Delete ${contact.contact_name}`}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             ))}
 
@@ -637,7 +787,10 @@ async function detectLocation() {
         </div>
 
         {/* EMERGENCY HISTORY */}
-        <div className="sos-card history-card">
+        <div
+          className="sos-card history-card tab-panel"
+          data-active={tab === "history"}
+        >
           <h2>Incident history</h2>
 
           {alerts.length === 0 ? (
@@ -681,11 +834,15 @@ async function detectLocation() {
 
       </section>
 
-      <HelplineCard />
+      <div className="tab-panel" data-active={tab === "sos"}>
+        <HelplineCard />
+      </div>
 
       <footer className="sos-footer">
         Emergency SOS System | Personal Safety Dashboard
       </footer>
+
+      <TabBar active={tab} onSelect={selectTab} />
 
     </main>
   );

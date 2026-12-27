@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { requestJson } from "@/lib/request";
 import HelplineCard from "@/components/HelplineCard";
+import SecureNotice from "@/components/SecureNotice";
+import ShareLink from "@/components/ShareLink";
 
 export default function LiveLocationPage() {
   const [location, setLocation] = useState(null);
@@ -33,7 +35,7 @@ export default function LiveLocationPage() {
 
       if (!window.isSecureContext) {
         reject(
-          new Error("GPS requires HTTPS or localhost")
+          new Error("GPS is off on this page. Press Turn on GPS above.")
         );
         return;
       }
@@ -94,9 +96,7 @@ export default function LiveLocationPage() {
       sessionRef.current = data.sessionId;
       setSessionId(data.sessionId);
 
-      setShareUrl(
-        `${window.location.origin}${data.shareUrl}`
-      );
+      setShareUrl(new URL(data.shareUrl, window.location.origin).href);
 
       setStatus("Live location sharing is ACTIVE");
 
@@ -165,15 +165,6 @@ export default function LiveLocationPage() {
     }
   }
 
-  async function copyShareLink() {
-    try {
-      await navigator.clipboard.writeText(shareUrl);
-      setStatus("Location sharing link copied!");
-    } catch {
-      setStatus("Unable to copy link. Please copy it manually.");
-    }
-  }
-
   const mapLink = location
     ? `https://www.google.com/maps?q=${location.latitude},${location.longitude}`
     : "";
@@ -187,11 +178,15 @@ export default function LiveLocationPage() {
         <p>Keep this page open while you are sharing.</p>
       </header>
 
+      <SecureNotice />
+
       <section className="live-card">
 
         <h2>Location Tracking</h2>
 
-        <p className="tracking-status" role="status">{status}</p>
+        <p className="tracking-status" role="status" aria-busy={loading}>
+          {status}
+        </p>
 
         {location && (
           <div className="gps-details">
@@ -231,25 +226,7 @@ export default function LiveLocationPage() {
           </button>
         )}
 
-        {shareUrl && (
-          <div className="sharing-box">
-            <h3>Emergency Contact Sharing Link</h3>
-
-            <input
-              readOnly
-              aria-label="Sharing link"
-              value={shareUrl}
-            />
-
-            <button onClick={copyShareLink}>
-              Copy Sharing Link
-            </button>
-
-            <p>
-              Share this link only with trusted emergency contacts.
-            </p>
-          </div>
-        )}
+        {shareUrl && <ShareLink url={shareUrl} />}
 
       </section>
 

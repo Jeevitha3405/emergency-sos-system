@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Chatbot from "@/components/Chatbot";
 import "./globals.css";
@@ -16,6 +16,11 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Emergency SOS",
   description: "Send an SOS alert with your location to your emergency contacts.",
+};
+
+// Colours the phone browser bar to match the page.
+export const viewport: Viewport = {
+  themeColor: "#f3f5f8",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -2,11 +2,13 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import db from "@/lib/db";
+import { readDetails } from "@/lib/emergency-details";
 import { errorResponse } from "@/lib/errors";
+import { saveDetails } from "@/lib/save-details";
 
 export async function POST(request) {
   try {
-    const { name, email, phone, password } =
+    const { name, email, phone, password, details: input } =
       await request.json();
 
     if (!name || !email || !password) {
@@ -21,6 +23,12 @@ export async function POST(request) {
         { message: "Password must contain at least 8 characters" },
         { status: 400 }
       );
+    }
+
+    const { details, message } = readDetails(input);
+
+    if (!details) {
+      return NextResponse.json({ message }, { status: 400 });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
@@ -40,18 +48,32 @@ export async function POST(request) {
     // Hash the password
     const passwordHash = await bcrypt.hash(password, 12);
 
-    // Save user in MySQL
-    await db.execute(
-      `INSERT INTO users
-       (name, email, phone, password_hash)
-       VALUES (?, ?, ?, ?)`,
-      [
-        name.trim(),
-        normalizedEmail,
-        phone || null,
-        passwordHash,
-      ]
-    );
+    // Save the user and the details together, or neither
+    const connection = await db.getConnection();
+
+    try {
+      await connection.beginTransaction();
+
+      const [result] = await connection.execute(
+        `INSERT INTO users
+         (name, email, phone, password_hash)
+         VALUES (?, ?, ?, ?)`,
+        [
+          name.trim(),
+          normalizedEmail,
+          phone || null,
+          passwordHash,
+        ]
+      );
+
+      await saveDetails(connection, result.insertId, details);
+      await connection.commit();
+    } catch (error) {
+      await connection.rollback().catch(() => {});
+      throw error;
+    } finally {
+      connection.release();
+    }
 
     return NextResponse.json(
       { message: "Registration successful!" },

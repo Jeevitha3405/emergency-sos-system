@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { MedicalFields, PersonalFields } from "@/components/DetailFields";
+import { EMPTY_DETAILS } from "@/lib/emergency-details";
 import { requestJson } from "@/lib/request";
 
 // Render this only while editing: it opens as soon as it appears.
@@ -12,6 +14,14 @@ export default function EditProfileDialog({ user, onSaved, onClose }) {
     email: user.email || "",
     phone: user.phone || "",
   });
+  const [details, setDetails] = useState(() =>
+    Object.fromEntries(
+      Object.keys(EMPTY_DETAILS).map((field) => [
+        field,
+        user.details?.[field] || "",
+      ])
+    )
+  );
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -26,6 +36,10 @@ export default function EditProfileDialog({ user, onSaved, onClose }) {
     setForm((previous) => ({ ...previous, [name]: value }));
   }
 
+  function changeDetail(field, value) {
+    setDetails((previous) => ({ ...previous, [field]: value }));
+  }
+
   async function handleSubmit(e) {
     e.preventDefault();
     setSaving(true);
@@ -34,7 +48,7 @@ export default function EditProfileDialog({ user, onSaved, onClose }) {
     try {
       const data = await requestJson("/api/profile", {
         method: "PATCH",
-        body: form,
+        body: { ...form, details },
       });
 
       onSaved(data.user);
@@ -47,7 +61,7 @@ export default function EditProfileDialog({ user, onSaved, onClose }) {
   return (
     <dialog
       ref={dialogRef}
-      className="popup profile-dialog"
+      className="popup profile-dialog edit-profile-dialog"
       aria-labelledby="edit-profile-title"
       onCancel={(e) => {
         e.preventDefault();
@@ -96,6 +110,24 @@ export default function EditProfileDialog({ user, onSaved, onClose }) {
           onChange={handleChange}
         />
 
+        <h3>About you</h3>
+        <p className="profile-hint">
+          After an SOS, anyone with the link in the email can see these details
+          for 24 hours. All are optional.
+        </p>
+        <PersonalFields
+          prefix="profile"
+          values={details}
+          onChange={changeDetail}
+        />
+
+        <h3>Medical details</h3>
+        <MedicalFields
+          prefix="profile"
+          values={details}
+          onChange={changeDetail}
+        />
+
         {error && <p className="profile-error" role="alert">{error}</p>}
 
         <div className="profile-actions">
@@ -107,7 +139,12 @@ export default function EditProfileDialog({ user, onSaved, onClose }) {
           >
             Cancel
           </button>
-          <button type="submit" className="btn" disabled={saving}>
+          <button
+            type="submit"
+            className="btn"
+            disabled={saving}
+            aria-busy={saving}
+          >
             {saving ? "Saving..." : "Save changes"}
           </button>
         </div>

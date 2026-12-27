@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { readContact } from "@/lib/contact";
 import { errorResponse } from "@/lib/errors";
 
 export async function GET() {
@@ -41,32 +42,10 @@ export async function POST(request) {
       );
     }
 
-    const { contact_name, phone, relationship , email } = await request.json();
-    if (
-      typeof contact_name !== "string" ||
-      !contact_name.trim() ||
-      typeof phone !== "string" ||
-      !phone.trim()
-    ) {
-      return NextResponse.json(
-        { message: "Name and phone are required" },
-        { status: 400 }
-      );
-    }
+    const { contact, message } = readContact(await request.json());
 
-    if (typeof email !== "string" || !email.includes("@")) {
-      return NextResponse.json(
-        { message: "An email address is required, because SOS alerts are sent by email" },
-        { status: 400 }
-      );
-    }
-
-    if (contact_name.trim().length > 100 ||
-        phone.trim().length > 20) {
-      return NextResponse.json(
-        { message: "Contact details are too long" },
-        { status: 400 }
-      );
+    if (!contact) {
+      return NextResponse.json({ message }, { status: 400 });
     }
 
     await db.execute(
@@ -75,12 +54,10 @@ export async function POST(request) {
        VALUES (?, ?, ?, ?, ?)`,
       [
         user.id,
-        contact_name.trim(),
-        phone.trim(),
-        typeof relationship === "string"
-          ? relationship.trim().slice(0, 50)
-          : null,
-        email.trim()
+        contact.name,
+        contact.phone,
+        contact.relationship,
+        contact.email
       ]
     );
 

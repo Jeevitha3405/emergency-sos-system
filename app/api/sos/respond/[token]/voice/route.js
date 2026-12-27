@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { readChatHistory } from "@/lib/chat";
+import { readCallNotes, readChatHistory } from "@/lib/chat";
 import { describeGeminiError, errorResponse } from "@/lib/errors";
 import { getVoiceInstruction } from "@/lib/chat-instructions";
 import { createVoiceToken } from "@/lib/gemini-voice";
@@ -42,7 +42,9 @@ export async function POST(request, { params }) {
     const history = await readChatHistory(body?.state, `respond:${token}`);
 
     return NextResponse.json(
-      await createVoiceToken(getVoiceInstruction(incident, history))
+      await createVoiceToken(
+        getVoiceInstruction(incident, history, readCallNotes(body))
+      )
     );
 
   } catch (error) {

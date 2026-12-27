@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import ChatLog from "@/components/ChatLog";
 import { requestJson } from "@/lib/request";
 
 // A chat where the reader can only press buttons. To start over, give this
@@ -19,15 +20,10 @@ export default function ChatConversation({
 
   const logRef = useRef(null);
 
-  useEffect(() => {
-    const log = logRef.current;
-    if (active && log) log.scrollTop = log.scrollHeight;
-  }, [active, messages, loading, failed]);
-
   async function send(choice) {
     setLoading(true);
     setFailed(null);
-    // The pressed button is about to disappear, so keep keyboard focus here.
+    // The pressed button is about to be replaced, so keep keyboard focus here.
     logRef.current?.focus({ preventScroll: true });
 
     try {
@@ -63,33 +59,34 @@ export default function ChatConversation({
 
   return (
     <>
-      <div className="chat-log" ref={logRef} role="log" tabIndex={-1}>
-        {messages.map((message, index) => (
-          <p key={index} className={`chat-message chat-${message.from}`}>
-            {message.text}
-          </p>
-        ))}
-
-        {loading && <p className="chat-message chat-bot">Thinking...</p>}
-
+      <ChatLog
+        logRef={logRef}
+        messages={messages}
+        loading={loading}
+        visible={active}
+        tabIndex={-1}
+      >
         {failed && (
           <p className="chat-message chat-error">{failed.message}</p>
         )}
-      </div>
+      </ChatLog>
 
-      {!loading && (
-        <div className="chat-options">
-          {failed ? (
-            <button onClick={() => send(failed.choice)}>Try again</button>
-          ) : (
-            options.map((option, index) => (
-              <button key={option} onClick={() => choose(index)}>
-                {option}
-              </button>
-            ))
-          )}
-        </div>
-      )}
+      {/* The buttons stay while waiting, so that the chat does not jump. */}
+      <div className="chat-options">
+        {failed ? (
+          <button onClick={() => send(failed.choice)}>Try again</button>
+        ) : (
+          options.map((option, index) => (
+            <button
+              key={option}
+              disabled={loading}
+              onClick={() => choose(index)}
+            >
+              {option}
+            </button>
+          ))
+        )}
+      </div>
     </>
   );
 }

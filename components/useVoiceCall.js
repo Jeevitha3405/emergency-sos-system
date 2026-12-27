@@ -8,6 +8,11 @@ const LIVE_URL =
   ".v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=";
 const OUTPUT_RATE = 24000;
 
+// If the caller says nothing for this long, the guide checks in. It does so at
+// most twice, so that it does not talk over someone who is busy helping.
+const QUIET_MS = 25000;
+const MAX_CHECK_INS = 2;
+
 function toBase64(buffer) {
   return btoa(String.fromCharCode(...new Uint8Array(buffer)));
 }
@@ -29,7 +34,12 @@ function describeError(error) {
 
 // A hands-free call with the guide. `status` is idle, connecting, listening or
 // speaking. `onEnd` receives everything that was said, as chat messages.
-export default function useVoiceCall({ endpoint, chatState, onEnd }) {
+export default function useVoiceCall({
+  endpoint,
+  chatState,
+  callNotes,
+  onEnd,
+}) {
   const [status, setStatus] = useState("idle");
   const [error, setError] = useState("");
   const [muted, setMuted] = useState(false);
@@ -40,6 +50,7 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
   function release(call) {
     call.closed = true;
     clearTimeout(call.timer);
+    clearTimeout(call.quietTimer);
     call.stream?.getTracks().forEach((track) => track.stop());
     if (call.socket) call.socket.onclose = null;
     call.socket?.close();
@@ -73,6 +84,22 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
     setLines(call.lines);
   }
 
+  // Tells the guide something the caller did not say.
+  function tellGuide(call, text) {
+    call.socket.send(JSON.stringify({ realtimeInput: { text } }));
+  }
+
+  function waitForCaller(call) {
+    clearTimeout(call.quietTimer);
+    if (call.checkIns >= MAX_CHECK_INS) return;
+
+    call.quietTimer = setTimeout(() => {
+      if (call.closed || call.muted) return;
+      call.checkIns += 1;
+      tellGuide(call, "The caller has been quiet for a while. Check in briefly.");
+    }, QUIET_MS);
+  }
+
   function play(call, samples) {
     const { context } = call;
     const buffer = context.createBuffer(1, samples.length, OUTPUT_RATE);
@@ -90,10 +117,14 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
     call.playAt += buffer.duration;
     call.sources.add(source);
     setStatus("speaking");
+    clearTimeout(call.quietTimer);
 
     source.onended = () => {
       call.sources.delete(source);
-      if (!call.closed && call.sources.size === 0) setStatus("listening");
+      if (!call.closed && call.sources.size === 0) {
+        setStatus("listening");
+        waitForCaller(call);
+      }
     };
   }
 
@@ -102,11 +133,7 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
       clearTimeout(call.timer);
       call.ready = true;
       setStatus("listening");
-      call.socket.send(JSON.stringify({
-        realtimeInput: {
-          text: "The call has just connected. Greet the caller now.",
-        },
-      }));
+      tellGuide(call, "The call has just connected. Speak first now.");
       return;
     }
 
@@ -121,6 +148,8 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
 
     if (content.inputTranscription?.text) {
       addWords(call, "user", content.inputTranscription.text);
+      call.checkIns = 0;
+      waitForCaller(call);
     }
     if (content.outputTranscription?.text) {
       addWords(call, "bot", content.outputTranscription.text);
@@ -139,6 +168,7 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
       context: new AudioContext(),
       sources: new Set(),
       playAt: 0,
+      checkIns: 0,
       lines: [],
       muted: false,
       ready: false,
@@ -170,7 +200,7 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
       const [data] = await Promise.all([
         requestJson(`${endpoint}/voice`, {
           method: "POST",
-          body: { state: chatState },
+          body: { state: chatState, callNotes },
         }),
         call.context.audioWorklet.addModule("/mic-worklet.js"),
       ]);
@@ -250,6 +280,7 @@ export default function useVoiceCall({ endpoint, chatState, onEnd }) {
     if (!call) return;
     call.muted = !call.muted;
     setMuted(call.muted);
+    if (!call.muted) waitForCaller(call);
   }
 
   return { status, error, muted, lines, start, end, toggleMute };

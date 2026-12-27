@@ -58,7 +58,7 @@ export default function Login() {
           required
         />
 
-        <button type="submit" disabled={loading}>
+        <button type="submit" disabled={loading} aria-busy={loading}>
           {loading ? "Logging in..." : "Login"}
         </button>
 

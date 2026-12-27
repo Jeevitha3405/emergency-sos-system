@@ -12,6 +12,7 @@ export default function TrackLocationPage() {
 
   const [location, setLocation] = useState(null);
   const [message, setMessage] = useState("Loading location...");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     if (!token) return;
@@ -41,6 +42,8 @@ export default function TrackLocationPage() {
           return;
         }
         setMessage(`${error.message}\nTrying again...`);
+      } finally {
+        if (!cancelled) setLoading(false);
       }
 
       if (!cancelled) {
@@ -63,7 +66,9 @@ export default function TrackLocationPage() {
 
         <h1>Emergency Live Location</h1>
 
-        <p className="tracking-status" role="status">{message}</p>
+        <p className="tracking-status" role="status" aria-busy={loading}>
+          {message}
+        </p>
 
         {location && (
           <div className="gps-details">

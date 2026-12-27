@@ -2,7 +2,28 @@
 import { NextResponse } from "next/server";
 import db from "@/lib/db";
 import { getCurrentUser } from "@/lib/auth";
+import { readDetails } from "@/lib/emergency-details";
 import { errorResponse } from "@/lib/errors";
+import { saveDetails } from "@/lib/save-details";
+
+async function loadProfile(userId) {
+  const [rows] = await db.execute(
+    `SELECT
+      users.id, users.name, users.email, users.phone, users.created_at,
+      DATE_FORMAT(extra.date_of_birth, '%Y-%m-%d') AS date_of_birth,
+      extra.gender, extra.address, extra.blood_group, extra.allergies,
+      extra.medical_conditions, extra.medicines, extra.notes
+     FROM users
+     LEFT JOIN emergency_profiles AS extra ON extra.user_id = users.id
+     WHERE users.id = ?`,
+    [userId]
+  );
+
+  if (rows.length === 0) return null;
+
+  const { id, name, email, phone, created_at, ...details } = rows[0];
+  return { id, name, email, phone, created_at, details };
+}
 
 export async function GET() {
   try {
@@ -15,13 +36,9 @@ export async function GET() {
       );
     }
 
-    const [rows] = await db.execute(
-      `SELECT id, name, email, phone, created_at
-       FROM users WHERE id = ?`,
-      [user.id]
-    );
+    const profile = await loadProfile(user.id);
 
-    if (rows.length === 0) {
+    if (!profile) {
       return NextResponse.json(
         { message: "User not found" },
         { status: 404 }
@@ -30,7 +47,7 @@ export async function GET() {
 
     return NextResponse.json({
       success: true,
-      user: rows[0],
+      user: profile,
     });
 
   } catch (error) {
@@ -82,18 +99,23 @@ export async function PATCH(request) {
       );
     }
 
+    const { details, message } = readDetails(body.details);
+
+    if (!details) {
+      return NextResponse.json({ message }, { status: 400 });
+    }
+
     await db.execute(
       "UPDATE users SET name = ?, email = ?, phone = ? WHERE id = ?",
       [name, normalizedEmail, phone || null, user.id]
     );
 
-    const [rows] = await db.execute(
-      `SELECT id, name, email, phone, created_at
-       FROM users WHERE id = ?`,
-      [user.id]
-    );
+    // A request without details leaves the saved ones as they are.
+    if (body.details) await saveDetails(db, user.id, details);
 
-    if (rows.length === 0) {
+    const profile = await loadProfile(user.id);
+
+    if (!profile) {
       return NextResponse.json(
         { message: "User not found" },
         { status: 404 }
@@ -102,7 +124,7 @@ export async function PATCH(request) {
 
     return NextResponse.json({
       success: true,
-      user: rows[0],
+      user: profile,
     });
 
   } catch (error) {

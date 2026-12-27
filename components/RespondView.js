@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import GuideChat from "@/components/GuideChat";
 import HelplineCard from "@/components/HelplineCard";
+import LoadingScreen from "@/components/LoadingScreen";
 import { requestJson } from "@/lib/request";
 import { getEmergencyType } from "@/lib/emergency-types";
 
@@ -21,6 +22,7 @@ export default function RespondView({ token, initialIncident }) {
 
   const [incident, setIncident] = useState(initialIncident);
   const [error, setError] = useState("");
+  const [view, setView] = useState("chat");
 
   useEffect(() => {
     let cancelled = false;
@@ -51,13 +53,17 @@ export default function RespondView({ token, initialIncident }) {
     };
   }, [endpoint]);
 
+  if (!incident && !error) {
+    return <LoadingScreen text="Loading emergency details..." />;
+  }
+
   if (!incident) {
     return (
       <main className="live-page">
         <section className="live-card">
           <h1>Emergency SOS</h1>
           <p className="tracking-status" role="status">
-            {error || "Loading emergency details..."}
+            {error}
           </p>
         </section>
 
@@ -70,7 +76,7 @@ export default function RespondView({ token, initialIncident }) {
   const { location } = incident;
 
   return (
-    <main className="respond-page">
+    <main className="respond-page" data-view={view}>
       <header className="respond-header">
         <div>
           <h1>{incident.name} needs help</h1>
@@ -102,6 +108,22 @@ export default function RespondView({ token, initialIncident }) {
           )}
         </div>
       </header>
+
+      {/* Small screens show one part at a time; large ones show both. */}
+      <div className="respond-switch" role="group" aria-label="Show">
+        <button
+          aria-pressed={view === "chat"}
+          onClick={() => setView("chat")}
+        >
+          Chat
+        </button>
+        <button
+          aria-pressed={view === "details"}
+          onClick={() => setView("details")}
+        >
+          Details &amp; helplines
+        </button>
+      </div>
 
       <section className="respond-chat" aria-label="AI guide">
         <GuideChat
@@ -144,6 +166,21 @@ export default function RespondView({ token, initialIncident }) {
 
           {error && <p role="status">{error}</p>}
         </section>
+
+        {incident.details.length > 0 && (
+          <section className="respond-details">
+            <h2>About {incident.name}</h2>
+            <p>Tell 112 or a doctor if they ask.</p>
+            <dl className="detail-list">
+              {incident.details.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        )}
 
         <HelplineCard compact />
       </aside>

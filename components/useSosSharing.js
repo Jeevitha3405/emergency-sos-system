@@ -25,7 +25,7 @@ function post(url, body) {
   });
 }
 
-// Keeps the location in every emailed SOS link up to date while the page is
+// Keeps the location in every shared link up to date while the page is
 // open. Sessions are remembered so that a page reload does not stop sharing.
 export default function useSosSharing() {
   const [sessions, setSessions] = useState(loadSessions);
@@ -72,10 +72,11 @@ export default function useSosSharing() {
     return () => navigator.geolocation.clearWatch(watchId);
   }, [sessions]);
 
-  function startSharing(sessionId) {
+  // `shareUrl` is given when the user made a link to send to someone.
+  function startSharing(sessionId, shareUrl) {
     setSessions((current) => [
       ...current,
-      { id: sessionId, expiresAt: Date.now() + SHARE_MS },
+      { id: sessionId, expiresAt: Date.now() + SHARE_MS, shareUrl },
     ]);
   }
 
@@ -99,5 +100,10 @@ export default function useSosSharing() {
     return failed.length === 0;
   }
 
-  return { sharing: sessions.length > 0, startSharing, stopSharing };
+  return {
+    sharing: sessions.length > 0,
+    shareUrl: sessions.findLast((session) => session.shareUrl)?.shareUrl,
+    startSharing,
+    stopSharing,
+  };
 }
