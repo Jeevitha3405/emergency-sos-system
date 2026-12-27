@@ -11,6 +11,11 @@ const ICONS = {
   child:
     "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14a4 4 0 0 0 7 0M9 9.5v.01M15 9.5v.01",
   lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
+  road: "M8 3L4 21M16 3l4 18M12 4v3M12 11v3M12 18v3",
+  train: "M6 3h12v14H6zM6 11h12M9 14v.01M15 14v.01M8 17l-2 4M16 17l2 4",
+  heart:
+    "M12 21C5 15.5 3 12 3 8.5a4.5 4.5 0 0 1 9-1.5 4.5 4.5 0 0 1 9 1.5c0 3.5-2 7-9 12.5z",
+  anchor: "M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM12 8v13M8 12h8M4 14a8 7 0 0 0 16 0",
 };
 
 function HelplineItem({ line, primary }) {
